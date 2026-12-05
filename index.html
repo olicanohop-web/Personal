@@ -178,9 +178,9 @@ body.frozen{position:fixed;left:0;right:0;overflow:hidden}
 .day{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--mut);margin:16px 6px 6px}.day span:first-child{text-transform:capitalize}
 .pin-in{width:100px;height:42px;border:0;border-radius:12px;background:var(--soft);padding:0 10px;font-size:16px;font-weight:700;text-align:right}
 .pln{display:grid;grid-template-columns:46px minmax(0,1fr) 104px;gap:12px;align-items:center;padding:10px 0;background:var(--card)}
-.pln[data-cid]{grid-template-columns:24px 46px minmax(0,1fr) 96px;gap:10px}
+.pln[data-cid]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:box-shadow .15s,transform .15s}
 .grip{width:24px;height:44px;display:grid;place-items:center;color:var(--mut);touch-action:none;cursor:grab}
-.pln.drag{position:relative;z-index:5;box-shadow:0 10px 26px rgb(0 0 0/.18);border-radius:16px}
+.pln.drag{position:relative;z-index:5;box-shadow:0 10px 26px rgb(0 0 0/.18);border-radius:16px;transition:box-shadow .15s}.pln.drag .circ{transform:scale(1.08)}
 .acch{display:flex;align-items:center;gap:8px;font-weight:800;font-size:18px;margin:18px 6px 10px}.acch .num{margin-left:auto;font-size:14px;color:var(--mut);font-weight:700}
 .btn:disabled{opacity:.35}
 .pln+.pln{border-top:1px solid var(--line)}
@@ -198,7 +198,7 @@ body.frozen{position:fixed;left:0;right:0;overflow:hidden}
 .nav button.on{background:var(--soft);color:var(--ink)}.nav button.on svg.i{color:var(--hcx,var(--ink));stroke-width:2.2}
 .fab{position:fixed;right:max(18px,calc(50% - 252px));bottom:calc(env(safe-area-inset-bottom) + 96px);width:62px;height:62px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;box-shadow:0 8px 22px rgb(0 0 0/.28);z-index:7}
 .fab svg.i{width:28px;height:28px;stroke-width:2.4}
-.nav button{white-space:nowrap}@media(max-width:360px){.nav button{font-size:10.5px}.pln{grid-template-columns:40px minmax(0,1fr) 88px;gap:10px}.pln[data-cid]{grid-template-columns:22px 40px minmax(0,1fr) 84px;gap:8px}.pln .circ{width:40px;height:40px}.pin-in{width:88px}.ttl{font-size:16px}}
+.nav button{white-space:nowrap}@media(max-width:360px){.nav button{font-size:10.5px}.pln{grid-template-columns:40px minmax(0,1fr) 88px;gap:10px}.pln .circ{width:40px;height:40px}.pin-in{width:88px}.ttl{font-size:16px}}
 </style>
 <button class="fab" id="fab" aria-label="Añadir movimiento"><svg class="i"><use href="#i-mas"/></svg></button>
 <nav class="nav" id="nav" aria-label="Secciones">
@@ -267,7 +267,7 @@ textarea{width:100%;min-height:110px;border:0;border-radius:14px;background:var(
 <script>
 {
 const K='cristal-finanzas-v2';
-const VERSION='5 dic · grupos';
+const VERSION='5 dic · grupos 2';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=n=>Math.round(n*100)/100;
@@ -458,14 +458,14 @@ function vPresupuesto(){
       const gg=sum(cs,c=>sp[c.id]||0),gb=sum(cs,c=>c.b);
       h+=`<section class="card grp" data-gid="${g.id}"><div class="gh"><div><h2>${esc(g.n)}</h2><div class="sub num" style="${gb>0&&gg>gb?'color:var(--bad)':''}">${sl(gg,gb)}</div></div>${plan?`<button class="plus" data-gedit="${g.id}" aria-label="Editar grupo ${esc(g.n)}">${ic('lapiz')}</button>`:''}</div><div class="sep" style="margin:14px 0 0"></div>`;
       h+=cs.map(c=>{const v=sp[c.id]||0;
-        if(plan)return `<div class="pln" data-cid="${c.id}"><button class="grip" aria-label="Arrastra para mover ${esc(c.n)}">${ic('grip')}</button>${circ(c.i,col)}<button class="nm" data-edit="${c.id}">${esc(c.n)}${ic('lapiz')}</button><input class="pin-in" data-bd="${c.id}" inputmode="decimal" placeholder="Sin límite" value="${c.b||''}" aria-label="Presupuesto de ${esc(c.n)}"></div>`;
+        if(plan)return `<div class="pln" data-cid="${c.id}">${circ(c.i,col)}<button class="nm" data-edit="${c.id}" aria-label="Editar ${esc(c.n)}">${esc(c.n)}</button><input class="pin-in" data-bd="${c.id}" inputmode="decimal" placeholder="Sin límite" value="${c.b||''}" aria-label="Presupuesto de ${esc(c.n)}"></div>`;
         return `<div class="crow">${circ(c.i,col)}<span><span class="cn">${esc(c.n)}</span><br><span class="cv num" style="${c.b>0&&v>c.b?'color:var(--bad)':''}">${sl(v,c.b)}</span></span><button class="plus" data-add="${a}" data-cat="${c.id}" aria-label="Añadir gasto en ${esc(c.n)}">${ic('mas')}</button></div>${barHtml(v,c.b,col)}`}).join('');
       if(plan)h+=`${cs.length?'':'<p class="hint" style="text-align:left">Grupo vacío</p>'}<button class="btn ghost" data-newcat="${a}" data-g="${g.id}" style="width:100%;margin-top:10px">${ic('mas','width:18px;height:18px')}Añadir categoría</button>`;
       h+=`</section>`;
     }
     if(plan)h+=`<div class="row" style="margin:0 0 14px"><button class="btn ghost" data-newgroup="${a}" style="flex:1;background:var(--card)">${ic('mas','width:18px;height:18px')}Nuevo grupo${A==='all'?' · '+NAME[a]:''}</button><button class="btn ghost" data-clear="${a}" style="flex:1;background:var(--card)">Vaciar importes</button></div>`;
   }
-  if(plan)h+=`<p class="hint">Los cambios se guardan solos. Arrastra ${ic('grip','width:16px;height:16px;vertical-align:-3px')} para ordenar.</p>`;
+  if(plan)h+=`<p class="hint">Los cambios se guardan solos. Toca una categoría para editarla; mantenla pulsada y arrastra para moverla.</p>`;
   return h;
 }
 /* mover una categoría dentro de su grupo (dir −1 / +1) */
@@ -513,19 +513,27 @@ function groupSheet(gid,acc){
         const to=others[others.length-1].id;S.cats.forEach(c=>{if(c.g===g.id)c.g=to});S.groups=S.groups.filter(x=>x.id!==g.id);save();closeSheet(true);render()}}};
   draw();
 }
-/* arrastrar para ordenar (Planificación) */
-{let drag=null;
-  document.addEventListener('pointerdown',e=>{const gr=e.target.closest('.grip');if(!gr)return;e.preventDefault();
-    const row=gr.closest('.pln'),box=row.closest('.grp');drag={row,box,y:e.clientY,off:0,id:e.pointerId};row.classList.add('drag');try{gr.setPointerCapture(e.pointerId)}catch(_){}});
-  document.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;e.preventDefault();
+/* mantener pulsada una categoría y arrastrar para ordenar (Planificación) */
+{let drag=null,press=null,justDragged=false;
+  const start=()=>{const{row,y,id}=press;press=null;drag={row,box:row.closest('.grp'),y,id};row.classList.add('drag');try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}};
+  document.addEventListener('pointerdown',e=>{const row=e.target.closest('.pln[data-cid]');if(!row||e.target.closest('input')||drag)return;
+    press={row,y:e.clientY,x:e.clientX,id:e.pointerId,t:setTimeout(()=>press&&start(),320)}});
+  document.addEventListener('pointermove',e=>{
+    if(press&&e.pointerId===press.id&&(Math.abs(e.clientY-press.y)>8||Math.abs(e.clientX-press.x)>8)){clearTimeout(press.t);press=null}
+    if(!drag||e.pointerId!==drag.id)return;e.preventDefault();
     const{row,box}=drag;let dy=e.clientY-drag.y;const rows=[...box.querySelectorAll('.pln[data-cid]')],i=rows.indexOf(row);
     const nx=rows[i+1],pv=rows[i-1];
     if(dy>0&&nx&&dy>nx.offsetHeight/2){nx.after(row);drag.y+=nx.offsetHeight;dy-=nx.offsetHeight}
     else if(dy<0&&pv&&-dy>pv.offsetHeight/2){pv.before(row);drag.y-=pv.offsetHeight;dy+=pv.offsetHeight}
     row.style.transform=`translateY(${dy}px)`},{passive:false});
-  const end=e=>{if(!drag)return;const{row,box}=drag;row.classList.remove('drag');row.style.transform='';
-    reorderGroup(box.dataset.gid,[...box.querySelectorAll('.pln[data-cid]')].map(r=>r.dataset.cid));drag=null};
+  /* en el iPhone, mientras se arrastra no se mueve la página */
+  document.addEventListener('touchmove',e=>{if(drag)e.preventDefault()},{passive:false});
+  document.addEventListener('contextmenu',e=>{if(e.target.closest('.pln[data-cid]'))e.preventDefault()});
+  const end=()=>{if(press){clearTimeout(press.t);press=null}if(!drag)return;const{row,box}=drag;row.classList.remove('drag');row.style.transform='';
+    reorderGroup(box.dataset.gid,[...box.querySelectorAll('.pln[data-cid]')].map(r=>r.dataset.cid));drag=null;justDragged=true;setTimeout(()=>justDragged=false,350)};
   document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);
+  /* que soltar después de arrastrar no abra la edición */
+  document.addEventListener('click',e=>{if(justDragged&&e.target.closest('.pln[data-cid]')){e.stopPropagation();e.preventDefault()}},true);
 }
 
 /* ================= HUCHAS / HERRAMIENTAS ================= */
