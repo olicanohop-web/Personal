@@ -267,6 +267,7 @@ textarea{width:100%;min-height:110px;border:0;border-radius:14px;background:var(
 <script>
 {
 const K='cristal-finanzas-v2';
+const VERSION='5 dic · grupos';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=n=>Math.round(n*100)/100;
@@ -544,7 +545,7 @@ function vHerr(){
   <section class="card"><h2>Tus datos</h2><p class="sm mut" style="margin:4px 0 0">Se guardan solo en este iPhone. Si borras la app se pierden, así que exporta una copia de vez en cuando.</p>
   <div class="row"><button class="btn" id="exp">Exportar copia</button><button class="btn ghost" id="imp">Importar</button></div></section>
   <section class="card"><h2>Ajustes</h2><div class="setr"><span style="flex:1;font-weight:600">El mes empieza el día</span><select id="dayIn" aria-label="Día de inicio" style="width:76px;height:42px;border:0;border-radius:12px;background:var(--soft);font-size:16px;font-weight:700;padding:0 10px">${Array.from({length:28},(_,i)=>`<option value="${i+1}" ${i+1===S.day?'selected':''}>${i+1}</option>`).join('')}</select></div>
-  <div class="row"><button class="btn ghost" id="pinBtn">${ic('candado','width:18px;height:18px')}${S.pin?'Quitar PIN':'Poner PIN'}</button></div></section>`;
+  <div class="row"><button class="btn ghost" id="pinBtn">${ic('candado','width:18px;height:18px')}${S.pin?'Quitar PIN':'Poner PIN'}</button></div><p class="hint" style="margin-top:16px">Versión: ${VERSION}</p></section>`;
 }
 
 /* ================= RENDER ================= */
@@ -719,7 +720,9 @@ $('#view').addEventListener('change',e=>{const t=e.target;
   if(t.dataset.bd){const c=S.cats.find(x=>x.id===t.dataset.bd);if(c){c.b=val(t.value);save();render()}}});
 $('#view').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.pin-in'))e.target.blur()});
 
-if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker'in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+  /* al volver a la app desde segundo plano, busca si hay versión nueva */
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})})}
 render();
 if(S.pin)pinPad('Introduce tu PIN',async v=>(await hash(v))===S.pin||'PIN incorrecto',{forgot:true});
 else if(!S.tour)openTour();
