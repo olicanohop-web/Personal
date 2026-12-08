@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -21,7 +21,8 @@
    LAYOUT: header band, overlapping cards, floating pill nav and a round + button */
 :root{color-scheme:light dark;--bg:light-dark(#f3f3f7,#0e0e12);--card:light-dark(#fff,#1a1a20);--ink:light-dark(#141418,#f3f3f6);--mut:light-dark(#74747f,#9d9daa);--line:light-dark(#ececf1,#2a2a32);--soft:light-dark(#f2f2f6,#24242b);--mio:#3557f5;--conj:#f2643d;--all:#2a2a3a;--ok:#16a46c;--bad:#e5484d;--hc:var(--all);--hc2:#16161f}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.45 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}
 :focus-visible{outline:2.5px solid var(--mio);outline-offset:2px;border-radius:10px}
@@ -240,7 +241,7 @@ body.frozen{position:fixed;left:0;right:0;overflow:hidden}
 .icons button{height:44px;border-radius:12px;display:grid;place-items:center;color:var(--mut);border:2px solid transparent;background:var(--soft)}
 .opt{display:flex;align-items:center;gap:14px;width:100%;padding:14px;border-radius:16px;font-weight:700;font-size:17px;text-align:left}
 .opt.on{background:var(--soft)}
-textarea{width:100%;min-height:110px;border:0;border-radius:14px;background:var(--soft);padding:12px;font-size:13px}
+textarea{width:100%;min-height:110px;border:0;border-radius:14px;background:var(--soft);padding:12px;font-size:16px}
 </style>
 <div class="scrim" id="sheetBg"><div class="sheet" id="sheetBox" role="dialog" aria-modal="true"><div class="shead"><div class="grab"></div><button class="x" id="sheetX" aria-label="Cerrar"><svg class="i"><use href="#i-cerrar"/></svg></button></div><div id="sheet"></div></div></div>
 
@@ -255,9 +256,9 @@ textarea{width:100%;min-height:110px;border:0;border-radius:14px;background:var(
 .trow{display:flex;gap:8px}.trow button{flex:1}
 .lock{position:fixed;inset:0;z-index:30;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;overflow:auto;padding:20px}
 .lock.open{display:flex}
-.pins{display:flex;gap:16px}.pins i{width:13px;height:13px;border-radius:50%;border:2px solid var(--ink);transition:background .15s,transform .15s}.pins i.f{background:var(--ink);transform:scale(1.2)}
-.pad{display:grid;grid-template-columns:repeat(3,74px);gap:14px}
-.pad button{height:74px;border-radius:50%;background:var(--card);border:1px solid var(--line);font-size:26px;font-weight:600;display:grid;place-items:center;-webkit-user-select:none;user-select:none;transition:background .15s,color .15s,transform .15s}
+.pins{display:flex;gap:22px;margin:6px 0 10px}.pins i{width:17px;height:17px;border-radius:50%;border:2px solid var(--ink);transition:background .15s,transform .15s}.pins i.f{background:var(--ink);transform:scale(1.2)}
+.pad{display:grid;grid-template-columns:repeat(3,min(88px,24vw));gap:min(20px,5vw) min(28px,7vw)}
+.pad button{width:min(88px,24vw);height:min(88px,24vw);border-radius:50%;background:var(--card);border:1px solid var(--line);font-size:34px;font-weight:600;display:grid;place-items:center;-webkit-user-select:none;user-select:none;transition:background .15s,color .15s,transform .15s}
 .pad button:active,.pad button.hit{background:var(--ink);color:var(--bg);transform:scale(.92);transition:none}
 .shake{animation:shake .38s}@keyframes shake{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
 </style>
@@ -591,7 +592,7 @@ function confirmBox(msg,ok,col,fn){modal(`<h2 style="text-align:center;margin:4p
 
 function openSheet(t,pre={}){
   draft=t?{...t,amount:String(t.amount).replace('.',',')}:Object.assign({id:null,type:'gasto',acc:A==='conj'?'conj':'mio',casa:false,cat:'',amount:'',date:ymd(new Date()),note:''},pre);
-  if(!t&&P<0){const p=period(P,S.day);draft.date=p.es}
+  if(!t&&P<0&&!pre.date){const p=period(P,S.day);draft.date=p.es}
   showSheet();drawSheet();if(!t)setTimeout(()=>$('#amt')?.focus(),60);
 }
 function drawSheet(){
@@ -657,8 +658,8 @@ $('#tcard').addEventListener('click',e=>{const id=e.target.closest('button')?.id
 async function hash(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('cristal:'+s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return 'p'+s}}
 function pinPad(title,cb,opt={}){
   let v='',ask=false,busy=false;const L=$('#lock');L.classList.add('open');lockScroll();
-  const keys=[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k=>k===''?'<span></span>':`<button data-k="${k}" aria-label="${k==='⌫'?'Borrar':k}">${k==='⌫'?ic('borrar','width:26px;height:26px'):k}</button>`).join('');
-  L.innerHTML=`<span class="circ" style="width:56px;height:56px;border-radius:18px;background:var(--mio)">${ic('candado','width:28px;height:28px')}</span><h2 id="pinT" style="margin:0;text-align:center" aria-live="polite">${title}</h2><div class="pins" id="pinD"><i></i><i></i><i></i><i></i></div><div class="pad">${keys}</div><div id="pinB" style="display:flex;flex-direction:column;align-items:center;gap:10px;min-height:44px"></div>`;
+  const keys=[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k=>k===''?'<span></span>':`<button data-k="${k}" aria-label="${k==='⌫'?'Borrar':k}">${k==='⌫'?ic('borrar','width:32px;height:32px'):k}</button>`).join('');
+  L.innerHTML=`<span class="circ" style="width:64px;height:64px;border-radius:20px;background:var(--mio)">${ic('candado','width:32px;height:32px')}</span><h2 id="pinT" style="margin:0;text-align:center;font-size:22px" aria-live="polite">${title}</h2><div class="pins" id="pinD"><i></i><i></i><i></i><i></i></div><div class="pad">${keys}</div><div id="pinB" style="display:flex;flex-direction:column;align-items:center;gap:10px;min-height:44px"></div>`;
   const dots=()=>L.querySelectorAll('#pinD i').forEach((d,i)=>d.classList.toggle('f',i<v.length));
   const msg=(m,err)=>{$('#pinT').textContent=m;if(err){const d=$('#pinD');d.classList.remove('shake');void d.offsetWidth;d.classList.add('shake')}};
   const bottom=()=>{$('#pinB').innerHTML=(opt.cancel?'<button class="btn ghost" id="pinX">Cancelar</button>':'')+(opt.forgot?(ask?'<p class="hint" style="max-width:300px;margin:0">Sin el PIN no se pueden recuperar los datos. Si sigues, se borra todo lo guardado en este iPhone.</p><div class="row" style="margin:0"><button class="btn ghost" id="pfNo">Volver</button><button class="btn" id="pfOk" style="background:var(--bad);color:#fff">Borrar todo</button></div>':'<button class="sm mut" id="pinF" style="font-weight:600;height:44px">¿Has olvidado el PIN?</button>'):'')};
@@ -676,12 +677,15 @@ function pinPad(title,cb,opt={}){
 }
 
 /* ================= EVENTOS ================= */
+/* sin zoom: ni doble toque ni pellizco */
+document.addEventListener('gesturestart',e=>e.preventDefault());
+document.addEventListener('dblclick',e=>e.preventDefault());
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(b){V=b.dataset.v;render();scrollTo(0,0)}};
 $('#gear').onclick=()=>{V='herr';render();scrollTo(0,0)};
 $('#tabs2').onclick=e=>{const b=e.target.closest('button');if(b){TABS[V]=b.dataset.tab;render()}};
 $('#ttl').onclick=()=>{modal(`<h2 style="text-align:center;margin-bottom:10px">¿Qué cuenta quieres ver?</h2>${['all','mio','conj'].map(a=>`<button class="opt ${A===a?'on':''}" data-pa="${a}"><i class="dot" style="width:14px;height:14px;background:${a==='all'?'var(--ink)':COL[a]}"></i>${NAME[a]}<span class="sm mut" style="margin-left:auto;font-weight:600">${a==='all'?'Las dos juntas':a==='mio'?'Tu cuenta':'La cuenta de casa'}</span></button>`).join('')}`);
   $('#sheet').onclick=e=>{const b=e.target.closest('[data-pa]');if(b){A=b.dataset.pa;closeSheet(true);render()}}};
-$('#fab').onclick=()=>openSheet(null);
+$('#fab').onclick=()=>{const p=period(P,S.day);openSheet(null,selDay&&selDay>=p.ss&&selDay<=p.es?{date:selDay}:{})};
 $('#pPrev').onclick=()=>{P--;selDay=null;render()};$('#pNext').onclick=()=>{if(P<0){P++;selDay=null;render()}};
 $('#view').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
