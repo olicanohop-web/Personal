@@ -270,7 +270,7 @@ textarea{width:100%;min-height:110px;border:0;border-radius:14px;background:var(
 <script>
 {
 const K='cristal-finanzas-v2';
-const VERSION='13 dic · desglose';
+const VERSION='13 dic · sin cálculo';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=n=>Math.round(n*100)/100;
@@ -467,12 +467,11 @@ const groupsOf=a=>S.groups.filter(g=>g.acc===a);
 const catsOf=gid=>S.cats.filter(c=>c.kind==='gasto'&&c.g===gid);
 function vPresupuesto(){
   const plan=TABS.presupuesto==='plan',p=period(P,S.day),st=stats(A,p,plan),sp=spentByCat(p);
-  const cuenta=st.hasIng&&A!=='all'?`<div class="cv num" style="margin-top:${plan?2:10}px">= ${eurS(st.ing)} ${plan?'ingreso fijo':'ingresos'}${st.apo?` − ${eurS(st.apo)} a la conjunta`:''}</div>`:'';
   const accs=A==='all'?['mio','conj']:[A];
   let h=`<section class="card"><div class="lbl">${plan?'Sin repartir':'Te queda'}</div>
   <div class="big num" id="pBig" style="color:${(plan?st.unas:st.left)<0?'var(--bad)':'inherit'}">${eur(plan?st.unas:st.left)}</div>
-  ${plan?`<div class="cv">Disponible <b class="num">${eur(st.disp)}</b> · repartido <b class="num">${eur(st.bud)}</b></div>${cuenta}${st.hasIng&&st.extra>0&&P===0?`<p class="hint" style="text-align:left;color:var(--ok)">Este mes te han entrado ${eur(st.extra)} más de lo previsto.</p>`:''}${st.hasIng?'':'<p class="hint" style="text-align:left">Pon tu ingreso del mes para saber cuánto te queda sin repartir.</p>'}`
-  :`${barHtml(st.gast,st.disp,COL[A])}<div class="kv"><div><b class="num">${eur(st.gast)}</b><span>Gastado</span></div><div><b class="num">${eur(st.disp)}</b><span>Disponible</span></div><div><b class="num" style="${st.hasIng&&st.unas<0?'color:var(--bad)':''}">${st.hasIng?eur(Math.abs(st.unas)):'—'}</b><span>${st.hasIng&&st.unas<0?'Repartido de más':'Sin repartir'}</span></div></div>${cuenta}`}</section>`;
+  ${plan?`<div class="cv">Disponible <b class="num">${eur(st.disp)}</b> · repartido <b class="num">${eur(st.bud)}</b></div>${st.hasIng&&st.extra>0&&P===0?`<p class="hint" style="text-align:left;color:var(--ok)">Este mes te han entrado ${eur(st.extra)} más de lo previsto.</p>`:''}${st.hasIng?'':'<p class="hint" style="text-align:left">Pon tu ingreso del mes para saber cuánto te queda sin repartir.</p>'}`
+  :`${barHtml(st.gast,st.disp,COL[A])}<div class="kv"><div><b class="num">${eur(st.gast)}</b><span>Gastado</span></div><div><b class="num">${eur(st.disp)}</b><span>Disponible</span></div><div><b class="num" style="${st.hasIng&&st.unas<0?'color:var(--bad)':''}">${st.hasIng?eur(Math.abs(st.unas)):'—'}</b><span>${st.hasIng&&st.unas<0?'Repartido de más':'Sin repartir'}</span></div></div>`}</section>`;
   for(const a of accs){const s1=stats1(a,p),col=COL[a];
     if(A==='all')h+=`<div class="acch"><i class="dot" style="background:${col}"></i>${NAME[a]}<span class="num">${sl(s1.gast,s1.bud)}</span></div>`;
     h+=`<section class="card"><div class="gh"><div><h2>Ingresos</h2><div class="sub num">${slI(s1.ingReal,s1.ingPlan)}</div></div></div>`;
