@@ -270,7 +270,7 @@ textarea{width:100%;min-height:110px;border:0;border-radius:14px;background:var(
 <script>
 {
 const K='cristal-finanzas-v2';
-const VERSION='13 dic · sin cálculo';
+const VERSION='13 dic · arrastrar entre grupos';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=n=>Math.round(n*100)/100;
@@ -398,7 +398,7 @@ function vGeneral(){
   <div class="fig" id="chart" data-acc="${A}"></div>
   <div class="leg"><span><i class="dot" style="background:${col}"></i>Este periodo</span><span><i class="dot" style="background:var(--mut)"></i>Ritmo para llegar justo</span></div></section>`;
   const pend=pendTx();
-  if(pend.length)h+=`<section class="card" style="display:flex;align-items:center;gap:14px">${circ('recibo','var(--conj)')}<span style="flex:1"><span class="cn">La conjunta te debe ${eur(sum(pend,amt))}</span><br><span class="sm mut">${pend.length} gasto${pend.length>1?'s':''} de casa con tu tarjeta</span></span><button class="btn" id="settle">Saldar</button></section>`;
+  if(pend.length)h+=`<section class="card" style="display:flex;align-items:center;gap:14px">${circ('recibo','var(--conj)')}<span style="flex:1"><span class="cn">La conjunta ${A==='conj'?'debe':'te debe'} ${eur(sum(pend,amt))}</span><br><span class="sm mut">${pend.length} gasto${pend.length>1?'s':''} de casa con tu tarjeta</span></span><button class="btn" id="settle">Saldar</button></section>`;
   const d=daily(A,p),mx=Math.max(1,...d.g),today=ymd(new Date());
   const lead=(p.s.getDay()+6)%7;let cells='';
   for(let i=0;i<lead;i++)cells+='<span></span>';
@@ -471,10 +471,10 @@ function vPresupuesto(){
   let h=`<section class="card"><div class="lbl">${plan?'Sin repartir':'Te queda'}</div>
   <div class="big num" id="pBig" style="color:${(plan?st.unas:st.left)<0?'var(--bad)':'inherit'}">${eur(plan?st.unas:st.left)}</div>
   ${plan?`<div class="cv">Disponible <b class="num">${eur(st.disp)}</b> · repartido <b class="num">${eur(st.bud)}</b></div>${st.hasIng&&st.extra>0&&P===0?`<p class="hint" style="text-align:left;color:var(--ok)">Este mes te han entrado ${eur(st.extra)} más de lo previsto.</p>`:''}${st.hasIng?'':'<p class="hint" style="text-align:left">Pon tu ingreso del mes para saber cuánto te queda sin repartir.</p>'}`
-  :`${barHtml(st.gast,st.disp,COL[A])}<div class="kv"><div><b class="num">${eur(st.gast)}</b><span>Gastado</span></div><div><b class="num">${eur(st.disp)}</b><span>Disponible</span></div><div><b class="num" style="${st.hasIng&&st.unas<0?'color:var(--bad)':''}">${st.hasIng?eur(Math.abs(st.unas)):'—'}</b><span>${st.hasIng&&st.unas<0?'Repartido de más':'Sin repartir'}</span></div></div>`}</section>`;
+  :`${barHtml(st.gast,st.disp,COL[A])}<div class="kv"><div><b class="num">${eur(st.gast)}</b><span>Gastado</span></div><div><b class="num">${eur(st.disp)}</b><span>Disponible</span></div><div><b class="num" style="${st.hasIng&&st.unas<0?'color:var(--bad)':''}">${st.hasIng?eur(Math.abs(st.unas)):'—'}</b><span>${st.hasIng&&st.unas<0?'De más':'Sin repartir'}</span></div></div>`}</section>`;
   for(const a of accs){const s1=stats1(a,p),col=COL[a];
-    if(A==='all')h+=`<div class="acch"><i class="dot" style="background:${col}"></i>${NAME[a]}<span class="num">${sl(s1.gast,s1.bud)}</span></div>`;
-    h+=`<section class="card"><div class="gh"><div><h2>Ingresos</h2><div class="sub num">${slI(s1.ingReal,s1.ingPlan)}</div></div></div>`;
+    if(A==='all')h+=`<div class="acch"><i class="dot" style="background:${col}"></i>${NAME[a]}<span class="num">${plan?eurS(s1.bud):sl(s1.gast,s1.bud)}</span></div>`;
+    h+=`<section class="card"><div class="gh"><div><h2>Ingresos</h2><div class="sub num">${plan?eurS(s1.ingPlan):slI(s1.ingReal,s1.ingPlan)}</div></div></div>`;
     if(plan){
       h+=a==='mio'?`<div class="pln">${circ('nomina',COL.ing)}<span class="nm">Ingreso fijo al mes</span><input class="pin-in" data-inc="mio" inputmode="decimal" placeholder="0 €" value="${S.inc.mio||''}" aria-label="Ingreso fijo"></div>
       <div class="pln">${circ('flecha','var(--mut)')}<span class="nm">Pasas a la conjunta</span><input class="pin-in" data-inc="apo" inputmode="decimal" placeholder="0 €" value="${S.inc.apo||''}" aria-label="Pasas a la conjunta"></div>`
@@ -486,7 +486,7 @@ function vPresupuesto(){
     h+=`</section>`;
     for(const g of groupsOf(a)){const cs=catsOf(g.id);if(!plan&&!cs.length)continue;
       const gg=sum(cs,c=>sp[c.id]||0),gb=sum(cs,c=>c.b);
-      h+=`<section class="card grp" data-gid="${g.id}"><div class="gh"><div><h2>${esc(g.n)}</h2><div class="sub num" style="${gb>0&&gg>gb?'color:var(--bad)':''}">${sl(gg,gb)}</div></div>${plan?`<button class="plus" data-gedit="${g.id}" aria-label="Editar grupo ${esc(g.n)}">${ic('lapiz')}</button>`:''}</div><div class="sep" style="margin:14px 0 0"></div>`;
+      h+=`<section class="card grp" data-gid="${g.id}" data-acc="${a}"><div class="gh"><div><h2>${esc(g.n)}</h2><div class="sub num" style="${!plan&&gb>0&&gg>gb?'color:var(--bad)':''}">${plan?eurS(gb):sl(gg,gb)}</div></div>${plan?`<button class="plus" data-gedit="${g.id}" aria-label="Editar grupo ${esc(g.n)}">${ic('lapiz')}</button>`:''}</div><div class="sep" style="margin:14px 0 0"></div>`;
       h+=cs.map(c=>{const v=sp[c.id]||0;
         if(plan)return `<div class="pln" data-cid="${c.id}">${circ(c.i,col)}<button class="nm" data-edit="${c.id}" aria-label="Editar ${esc(c.n)}">${esc(c.n)}</button><input class="pin-in" data-bd="${c.id}" inputmode="decimal" placeholder="Sin límite" value="${c.b||''}" aria-label="Presupuesto de ${esc(c.n)}"></div>`;
         return `<div class="crow">${circ(c.i,col)}<button class="det" data-det="${c.id}" aria-label="Ver desglose de ${esc(c.n)}"><span class="cn">${esc(c.n)}</span>${ic('der')}<br><span class="cv num" style="${c.b>0&&v>c.b?'color:var(--bad)':''}">${sl(v,c.b)}</span></button><button class="plus" data-add="${a}" data-cat="${c.id}" aria-label="Añadir gasto en ${esc(c.n)}">${ic('mas')}</button></div>${barHtml(v,c.b,col)}`}).join('');
@@ -495,12 +495,15 @@ function vPresupuesto(){
     }
     if(plan)h+=`<div class="row" style="margin:0 0 14px"><button class="btn ghost" data-newgroup="${a}" style="flex:1;background:var(--card)">${ic('mas','width:18px;height:18px')}Nuevo grupo${A==='all'?' · '+NAME[a]:''}</button><button class="btn ghost" data-clear="${a}" style="flex:1;background:var(--card)">Vaciar importes</button></div>`;
   }
-  if(plan)h+=`<p class="hint">Los cambios se guardan solos. Toca una categoría para editarla; mantenla pulsada y arrastra para moverla.</p>`;
+  if(plan)h+=`<p class="hint">Los cambios se guardan solos. Toca una categoría para editarla; mantenla pulsada y arrástrala para ordenarla o llevarla a otro grupo.</p>`;
   return h;
 }
 /* mover una categoría dentro de su grupo (dir −1 / +1) */
 function moveCat(id,dir){const c=S.cats.find(x=>x.id===id),sib=catsOf(c.g),i=sib.indexOf(c),j=i+dir;if(j<0||j>=sib.length)return false;
   const a=S.cats.indexOf(c),b=S.cats.indexOf(sib[j]);[S.cats[a],S.cats[b]]=[S.cats[b],S.cats[a]];save();return true}
+/* guarda el orden y el grupo de cada categoría tras arrastrar: lay = [[gid,[ids]],…] */
+function applyLayout(lay){const byId=Object.fromEntries(S.cats.map(c=>[c.id,c])),moved=new Set(lay.flatMap(([,ids])=>ids));
+  const rest=S.cats.filter(c=>!moved.has(c.id));S.cats=rest.concat(lay.flatMap(([gid,ids])=>ids.map(id=>{const c=byId[id];c.g=gid;return c})));save()}
 function reorderGroup(gid,ids){const pos=S.cats.map((c,i)=>c.kind==='gasto'&&c.g===gid?i:-1).filter(i=>i>=0),byId=Object.fromEntries(S.cats.map(c=>[c.id,c]));ids.forEach((id,k)=>{S.cats[pos[k]]=byId[id]});save()}
 function catSheet(id,acc,gid){
   const isNew=!id,c=isNew?{id:uid(),i:'otros',n:'',acc,kind:'gasto',b:0,g:gid||groupsOf(acc)[0].id}:{...S.cats.find(x=>x.id===id)};const col=COL[c.acc];
@@ -543,24 +546,40 @@ function groupSheet(gid,acc){
         const to=others[others.length-1].id;S.cats.forEach(c=>{if(c.g===g.id)c.g=to});S.groups=S.groups.filter(x=>x.id!==g.id);save();closeSheet(true);render()}}};
   draw();
 }
-/* mantener pulsada una categoría y arrastrar para ordenar (Planificación) */
-{let drag=null,press=null,justDragged=false;
-  const start=()=>{const{row,y,id}=press;press=null;drag={row,box:row.closest('.grp'),y,id};row.classList.add('drag');try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}};
+/* mantener pulsada una categoría y arrastrar para ordenarla o llevarla a otro grupo (Planificación) */
+{let drag=null,press=null,justDragged=false,lastY=0,raf=0;
+  const rowsOf=g=>[...g.querySelectorAll('.pln[data-cid]')];
+  const start=()=>{const{row,y,id}=press;press=null;const r=row.getBoundingClientRect();
+    drag={row,id,off:y-r.top,acc:row.closest('.grp').dataset.acc,from:row.closest('.grp')};lastY=y;row.classList.add('drag');
+    try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}raf=requestAnimationFrame(tick)};
+  /* coloca la fila en el sitio que toca según dónde está el dedo y la deja pegada a él */
+  const place=()=>{const{row,acc}=drag,y=lastY;
+    const grps=[...document.querySelectorAll(`.grp[data-acc="${acc}"]`)];if(!grps.length)return;
+    let g=grps.find(x=>{const r=x.getBoundingClientRect();return y>=r.top&&y<=r.bottom});
+    if(!g)g=grps.reduce((a,x)=>{const r=x.getBoundingClientRect(),d=Math.min(Math.abs(y-r.top),Math.abs(y-r.bottom));return!a||d<a.d?{x,d}:a},null).x;
+    const others=rowsOf(g).filter(r=>r!==row);let before=others.find(r=>{const b=r.getBoundingClientRect();return y<b.top+b.height/2});
+    const anchor=before||(others.length?others[others.length-1].nextElementSibling:g.querySelector('.hint,[data-newcat]'));
+    if(before){if(row.nextElementSibling!==before)before.before(row)}
+    else if(others.length){if(others[others.length-1].nextElementSibling!==row)others[others.length-1].after(row)}
+    else if(anchor&&row.parentNode!==g)anchor.before(row);
+    g.querySelector('.hint')?.remove();
+    row.style.transform='';const top=row.getBoundingClientRect().top;row.style.transform=`translateY(${y-drag.off-top}px)`};
+  /* si el dedo está cerca del borde, la página se desplaza sola */
+  const tick=()=>{if(!drag)return;const H=innerHeight,e=110;let v=0;
+    if(lastY<e)v=-Math.ceil((e-lastY)/8);else if(lastY>H-e-60)v=Math.ceil((lastY-(H-e-60))/8);
+    if(v){const y0=scrollY;scrollBy(0,v);if(scrollY!==y0)place()}raf=requestAnimationFrame(tick)};
   document.addEventListener('pointerdown',e=>{const row=e.target.closest('.pln[data-cid]');if(!row||e.target.closest('input')||drag)return;
     press={row,y:e.clientY,x:e.clientX,id:e.pointerId,t:setTimeout(()=>press&&start(),320)}});
   document.addEventListener('pointermove',e=>{
     if(press&&e.pointerId===press.id&&(Math.abs(e.clientY-press.y)>8||Math.abs(e.clientX-press.x)>8)){clearTimeout(press.t);press=null}
-    if(!drag||e.pointerId!==drag.id)return;e.preventDefault();
-    const{row,box}=drag;let dy=e.clientY-drag.y;const rows=[...box.querySelectorAll('.pln[data-cid]')],i=rows.indexOf(row);
-    const nx=rows[i+1],pv=rows[i-1];
-    if(dy>0&&nx&&dy>nx.offsetHeight/2){nx.after(row);drag.y+=nx.offsetHeight;dy-=nx.offsetHeight}
-    else if(dy<0&&pv&&-dy>pv.offsetHeight/2){pv.before(row);drag.y-=pv.offsetHeight;dy+=pv.offsetHeight}
-    row.style.transform=`translateY(${dy}px)`},{passive:false});
+    if(!drag||e.pointerId!==drag.id)return;e.preventDefault();lastY=e.clientY;place()},{passive:false});
   /* en el iPhone, mientras se arrastra no se mueve la página */
   document.addEventListener('touchmove',e=>{if(drag)e.preventDefault()},{passive:false});
   document.addEventListener('contextmenu',e=>{if(e.target.closest('.pln[data-cid]'))e.preventDefault()});
-  const end=()=>{if(press){clearTimeout(press.t);press=null}if(!drag)return;const{row,box}=drag;row.classList.remove('drag');row.style.transform='';
-    reorderGroup(box.dataset.gid,[...box.querySelectorAll('.pln[data-cid]')].map(r=>r.dataset.cid));drag=null;justDragged=true;setTimeout(()=>justDragged=false,350)};
+  const end=()=>{if(press){clearTimeout(press.t);press=null}if(!drag)return;cancelAnimationFrame(raf);const{row,acc}=drag;row.classList.remove('drag');row.style.transform='';
+    const moved=row.closest('.grp')!==drag.from;
+    applyLayout([...document.querySelectorAll(`.grp[data-acc="${acc}"]`)].map(g=>[g.dataset.gid,rowsOf(g).map(r=>r.dataset.cid)]));
+    drag=null;justDragged=true;setTimeout(()=>justDragged=false,350);if(moved)render()};
   document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);
   /* que soltar después de arrastrar no abra la edición */
   document.addEventListener('click',e=>{if(justDragged&&e.target.closest('.pln[data-cid]')){e.stopPropagation();e.preventDefault()}},true);
