@@ -163,6 +163,8 @@ body.frozen{position:fixed;left:0;right:0;overflow:hidden}
 .gh .sub{font-size:16px;font-weight:600;color:var(--mut);margin-top:2px}
 .crow{display:grid;grid-template-columns:46px minmax(0,1fr) 44px;gap:14px;align-items:center;padding:14px 0 10px}
 .crow+.bar+.crow{border-top:0}
+.det{text-align:left;width:100%}.det svg.i{width:15px;height:15px;stroke-width:2.4;color:var(--mut);vertical-align:-2px;margin-left:3px}
+.cbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:14px;font-weight:600;margin-top:10px}.cbar .bar{grid-column:1/-1;margin:0}
 .circ{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}
 .circ svg.i{width:22px;height:22px;stroke-width:2}
 .cn{font-weight:700;font-size:16px}.cv{font-size:15px;color:var(--mut);font-weight:600}
@@ -268,7 +270,7 @@ textarea{width:100%;min-height:110px;border:0;border-radius:14px;background:var(
 <script>
 {
 const K='cristal-finanzas-v2';
-const VERSION='13 dic · barra fija';
+const VERSION='13 dic · desglose';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=n=>Math.round(n*100)/100;
@@ -343,20 +345,21 @@ const pendTx=()=>S.tx.filter(t=>t.casa&&!t.settled);
 const budSum=acc=>sum(S.cats.filter(c=>c.kind==='gasto'&&(acc==='all'||c.acc===acc)),c=>c.b);
 const isGasto=(t,acc)=>t.type==='gasto'&&(acc==='all'||eff(t)===acc);
 const isIngreso=(t,acc)=>(t.type==='ingreso'&&(acc==='all'||t.acc===acc))||(acc==='conj'&&t.type==='aporte');
-function stats1(acc,p){
+/* plan=true: Planificación usa el ingreso fijo. plan=false: lo que ha entrado de verdad (si aún no hay nada apuntado, el fijo). */
+function stats1(acc,p,plan){
   const tx=S.tx.filter(t=>inP(t,p));
   const gast=r2(sum(tx.filter(t=>isGasto(t,acc)),amt));
   const apoReal=r2(sum(tx.filter(t=>t.type==='aporte'),amt));
   const ingReal=r2(sum(tx.filter(t=>isIngreso(t,acc)),amt));
   const ingPlan=acc==='mio'?S.inc.mio:S.inc.conj,apoPlan=acc==='mio'?S.inc.apo:0;
-  const ing=Math.max(ingPlan,ingReal),apo=acc==='mio'?Math.max(apoPlan,apoReal):0,bud=r2(budSum(acc));
+  const ing=plan?ingPlan:(ingReal>0?ingReal:ingPlan),apo=acc!=='mio'?0:plan?apoPlan:(apoReal>0?apoReal:apoPlan),bud=r2(budSum(acc));
   const hasIng=ing>0,disp=r2(hasIng?ing-apo:bud);
-  return{gast,ingReal,ingPlan,apoReal,apoPlan,ing,apo,bud,disp,hasIng,left:r2(disp-gast),unas:r2(disp-bud)};
+  return{gast,ingReal,ingPlan,apoReal,apoPlan,ing,apo,bud,disp,hasIng,left:r2(disp-gast),unas:r2(disp-bud),extra:r2(Math.max(0,ingReal-ingPlan))};
 }
-function stats(acc,p){
-  if(acc!=='all')return stats1(acc,p);
-  const m=stats1('mio',p),c=stats1('conj',p),o={};
-  for(const k of['gast','bud','disp','left','unas'])o[k]=r2(m[k]+c[k]);
+function stats(acc,p,plan){
+  if(acc!=='all')return stats1(acc,p,plan);
+  const m=stats1('mio',p,plan),c=stats1('conj',p,plan),o={};
+  for(const k of['gast','bud','disp','left','unas','ing','apo','ingPlan','extra'])o[k]=r2(m[k]+c[k]);
   o.hasIng=m.hasIng||c.hasIng;o.ingReal=r2(m.ingReal+sum(S.tx.filter(t=>inP(t,p)&&t.type==='ingreso'&&t.acc==='conj'),amt));return o;
 }
 const spentByCat=p=>{const m={};for(const t of S.tx)if(t.type==='gasto'&&inP(t,p))m[t.cat]=(m[t.cat]||0)+t.amount;return m};
@@ -425,6 +428,32 @@ function drawChart(){
   ${ticks}</svg>`;
 }
 let chartRO=null;
+/* Desglose de una categoría (Presupuesto › Restante) */
+function detSheet(cid){
+  const c=cat(cid),col=COL[c.acc],p=period(P,S.day),pp=period(P-1,S.day);
+  const ts=S.tx.filter(t=>t.type==='gasto'&&t.cat===cid&&inP(t,p)).sort((a,b)=>b.date.localeCompare(a.date)||b.amount-a.amount);
+  const tot=r2(sum(ts,amt)),prev=r2(sum(S.tx.filter(t=>t.type==='gasto'&&t.cat===cid&&inP(t,pp)),amt)),left=r2(c.b-tot);
+  const f=d=>d.toLocaleDateString('es-ES',{day:'numeric',month:'short'}).replace('.','');
+  let h=`<div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin:2px 0 4px">${circ(c.i,col,'width:56px;height:56px')}<h2>${esc(c.n)}</h2><span class="sm mut num">${f(p.s)} – ${f(p.e)}</span></div>`;
+  h+=`<div class="kv"><div><b class="num">${eur(tot)}</b><span>Gastado</span></div><div><b class="num">${c.b>0?eur(c.b):'—'}</b><span>Presupuesto</span></div><div><b class="num" style="${c.b>0&&left<0?'color:var(--bad)':''}">${c.b>0?eur(Math.abs(left)):'—'}</b><span>${c.b>0&&left<0?'Te pasas':'Queda'}</span></div></div>`;
+  if(c.b>0)h+=`<div style="margin-top:12px">${barHtml(tot,c.b,col)}</div>`;
+  h+=`<p class="hint" style="text-align:left;margin-top:8px">Mes anterior: <b class="num">${eur(prev)}</b>${ts.length?` · ${ts.length} ${ts.length===1?'gasto':'gastos'}`:''}</p>`;
+  /* por concepto: agrupa por la nota cuando hay al menos dos distintas */
+  const by={};for(const t of ts){const k=(t.note||'').trim()||'Sin nota',kk=k.toLowerCase();(by[kk]=by[kk]||{n:k,v:0,c:0}).v+=t.amount;by[kk].c++}
+  const con=Object.values(by).sort((a,b)=>b.v-a.v);
+  if(con.length>1&&tot>0)h+=`<div class="sep"></div><div class="lbl" style="margin-top:14px">Por concepto</div>`+con.map(x=>`<div class="cbar"><span>${esc(x.n)}${x.c>1?` <span class="mut">×${x.c}</span>`:''}</span><span class="num">${eur(x.v)}</span>${barHtml(x.v,tot,col)}</div>`).join('');
+  h+=`<div class="sep"></div><div class="lbl" style="margin:14px 0 2px">Movimientos</div>`;
+  h+=ts.length?ts.map(t=>{let sub=`<span>${dayFmt(t.date)}</span>`;
+      if(A==='all'||t.acc!==c.acc)sub+=`<span class="pill" style="${tint(COL[t.acc])}">${NAME[t.acc]}</span>`;
+      if(t.casa)sub+=`<span class="pill" style="${tint('var(--conj)')}">De casa</span>`;
+      return `<button class="tx" data-id="${t.id}">${circ(c.i,col)}<span><span class="cn">${esc(t.note||c.n)}</span><span class="sub" style="text-transform:none">${sub}</span></span><span class="amt num">−${eur(t.amount)}</span></button>`}).join('')
+    :'<div class="empty" style="padding:14px 0">Nada gastado aquí este mes</div>';
+  h+=`<button class="save" id="dAdd" style="background:${col}">Añadir gasto en ${esc(c.n)}</button>`;
+  modal(h);
+  $('#sheet').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.id){const t=S.tx.find(x=>x.id===b.dataset.id);closeSheet(true);openSheet(t);return}
+    if(b.id==='dAdd'){closeSheet(true);openSheet(null,{acc:c.acc,type:'gasto',cat:cid})}};
+}
 function vMovs(){
   const p=period(P,S.day),list=S.tx.filter(t=>inP(t,p)&&visible(t,A)).sort((a,b)=>b.date.localeCompare(a.date));
   if(!list.length)return `<section class="card"><div class="empty">Nada apuntado este mes.<br>Pulsa + para añadir.</div></section>`;
@@ -437,12 +466,13 @@ function vMovs(){
 const groupsOf=a=>S.groups.filter(g=>g.acc===a);
 const catsOf=gid=>S.cats.filter(c=>c.kind==='gasto'&&c.g===gid);
 function vPresupuesto(){
-  const p=period(P,S.day),st=stats(A,p),sp=spentByCat(p),plan=TABS.presupuesto==='plan';
+  const plan=TABS.presupuesto==='plan',p=period(P,S.day),st=stats(A,p,plan),sp=spentByCat(p);
+  const cuenta=st.hasIng&&A!=='all'?`<div class="cv num" style="margin-top:${plan?2:10}px">= ${eurS(st.ing)} ${plan?'ingreso fijo':'ingresos'}${st.apo?` − ${eurS(st.apo)} a la conjunta`:''}</div>`:'';
   const accs=A==='all'?['mio','conj']:[A];
   let h=`<section class="card"><div class="lbl">${plan?'Sin repartir':'Te queda'}</div>
   <div class="big num" id="pBig" style="color:${(plan?st.unas:st.left)<0?'var(--bad)':'inherit'}">${eur(plan?st.unas:st.left)}</div>
-  ${plan?`<div class="cv">Disponible <b class="num">${eur(st.disp)}</b> · repartido <b class="num">${eur(st.bud)}</b></div>${st.hasIng?'':'<p class="hint" style="text-align:left">Pon tu ingreso del mes para saber cuánto te queda sin repartir.</p>'}`
-  :`${barHtml(st.gast,st.disp,COL[A])}<div class="kv"><div><b class="num">${eur(st.gast)}</b><span>Gastado</span></div><div><b class="num">${eur(st.disp)}</b><span>Disponible</span></div><div><b class="num" style="${st.hasIng&&st.unas<0?'color:var(--bad)':''}">${st.hasIng?eur(Math.abs(st.unas)):'—'}</b><span>${st.hasIng&&st.unas<0?'Repartido de más':'Sin repartir'}</span></div></div>`}</section>`;
+  ${plan?`<div class="cv">Disponible <b class="num">${eur(st.disp)}</b> · repartido <b class="num">${eur(st.bud)}</b></div>${cuenta}${st.hasIng&&st.extra>0&&P===0?`<p class="hint" style="text-align:left;color:var(--ok)">Este mes te han entrado ${eur(st.extra)} más de lo previsto.</p>`:''}${st.hasIng?'':'<p class="hint" style="text-align:left">Pon tu ingreso del mes para saber cuánto te queda sin repartir.</p>'}`
+  :`${barHtml(st.gast,st.disp,COL[A])}<div class="kv"><div><b class="num">${eur(st.gast)}</b><span>Gastado</span></div><div><b class="num">${eur(st.disp)}</b><span>Disponible</span></div><div><b class="num" style="${st.hasIng&&st.unas<0?'color:var(--bad)':''}">${st.hasIng?eur(Math.abs(st.unas)):'—'}</b><span>${st.hasIng&&st.unas<0?'Repartido de más':'Sin repartir'}</span></div></div>${cuenta}`}</section>`;
   for(const a of accs){const s1=stats1(a,p),col=COL[a];
     if(A==='all')h+=`<div class="acch"><i class="dot" style="background:${col}"></i>${NAME[a]}<span class="num">${sl(s1.gast,s1.bud)}</span></div>`;
     h+=`<section class="card"><div class="gh"><div><h2>Ingresos</h2><div class="sub num">${slI(s1.ingReal,s1.ingPlan)}</div></div></div>`;
@@ -460,7 +490,7 @@ function vPresupuesto(){
       h+=`<section class="card grp" data-gid="${g.id}"><div class="gh"><div><h2>${esc(g.n)}</h2><div class="sub num" style="${gb>0&&gg>gb?'color:var(--bad)':''}">${sl(gg,gb)}</div></div>${plan?`<button class="plus" data-gedit="${g.id}" aria-label="Editar grupo ${esc(g.n)}">${ic('lapiz')}</button>`:''}</div><div class="sep" style="margin:14px 0 0"></div>`;
       h+=cs.map(c=>{const v=sp[c.id]||0;
         if(plan)return `<div class="pln" data-cid="${c.id}">${circ(c.i,col)}<button class="nm" data-edit="${c.id}" aria-label="Editar ${esc(c.n)}">${esc(c.n)}</button><input class="pin-in" data-bd="${c.id}" inputmode="decimal" placeholder="Sin límite" value="${c.b||''}" aria-label="Presupuesto de ${esc(c.n)}"></div>`;
-        return `<div class="crow">${circ(c.i,col)}<span><span class="cn">${esc(c.n)}</span><br><span class="cv num" style="${c.b>0&&v>c.b?'color:var(--bad)':''}">${sl(v,c.b)}</span></span><button class="plus" data-add="${a}" data-cat="${c.id}" aria-label="Añadir gasto en ${esc(c.n)}">${ic('mas')}</button></div>${barHtml(v,c.b,col)}`}).join('');
+        return `<div class="crow">${circ(c.i,col)}<button class="det" data-det="${c.id}" aria-label="Ver desglose de ${esc(c.n)}"><span class="cn">${esc(c.n)}</span>${ic('der')}<br><span class="cv num" style="${c.b>0&&v>c.b?'color:var(--bad)':''}">${sl(v,c.b)}</span></button><button class="plus" data-add="${a}" data-cat="${c.id}" aria-label="Añadir gasto en ${esc(c.n)}">${ic('mas')}</button></div>${barHtml(v,c.b,col)}`}).join('');
       if(plan)h+=`${cs.length?'':'<p class="hint" style="text-align:left">Grupo vacío</p>'}<button class="btn ghost" data-newcat="${a}" data-g="${g.id}" style="width:100%;margin-top:10px">${ic('mas','width:18px;height:18px')}Añadir categoría</button>`;
       h+=`</section>`;
     }
@@ -692,6 +722,7 @@ $('#view').addEventListener('click',e=>{
   if(b.dataset.id){openSheet(S.tx.find(t=>t.id===b.dataset.id));return}
   if(b.dataset.day){selDay=selDay===b.dataset.day?null:b.dataset.day;render();return}
   if(b.dataset.add){const pre={acc:b.dataset.add,type:b.dataset.type||'gasto'};if(b.dataset.cat)pre.cat=b.dataset.cat;openSheet(null,pre);return}
+  if(b.dataset.det){detSheet(b.dataset.det);return}
   if(b.dataset.edit){catSheet(b.dataset.edit);return}
   if(b.dataset.newcat){catSheet(null,b.dataset.newcat,b.dataset.g);return}
   if(b.dataset.gedit){groupSheet(b.dataset.gedit);return}
