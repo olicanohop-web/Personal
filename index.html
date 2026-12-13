@@ -22,7 +22,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#f3f3f7,#0e0e12);--card:light-dark(#fff,#1a1a20);--ink:light-dark(#141418,#f3f3f6);--mut:light-dark(#74747f,#9d9daa);--line:light-dark(#ececf1,#2a2a32);--soft:light-dark(#f2f2f6,#24242b);--mio:#3557f5;--conj:#f2643d;--all:#2a2a3a;--ok:#16a46c;--bad:#e5484d;--hc:var(--all);--hc2:#16161f}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;min-height:calc(100% + env(safe-area-inset-top))}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.45 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}
 :focus-visible{outline:2.5px solid var(--mio);outline-offset:2px;border-radius:10px}
@@ -268,7 +268,7 @@ textarea{width:100%;min-height:110px;border:0;border-radius:14px;background:var(
 <script>
 {
 const K='cristal-finanzas-v2';
-const VERSION='5 dic · grupos 2';
+const VERSION='13 dic · barra fija';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=n=>Math.round(n*100)/100;
