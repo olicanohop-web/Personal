@@ -513,12 +513,13 @@ function catSheet(id,acc,gid){
     <div class="field"><input id="cN" placeholder="Nombre" value="${esc(nm)}" aria-label="Nombre"></div>
     ${c.kind==='gasto'?`<div class="field"><input id="cB" inputmode="decimal" placeholder="Presupuesto al mes (vacío = sin límite)" value="${c.b||''}" aria-label="Presupuesto"></div>
     <div class="field"><select id="cG" aria-label="Grupo">${groupsOf(c.acc).map(g=>`<option value="${g.id}" ${g.id===c.g?'selected':''}>Grupo: ${esc(g.n)}</option>`).join('')}</select></div>
+    ${S.huchas.length?`<div class="field"><select id="cH" aria-label="Hucha vinculada"><option value="">Sin hucha vinculada</option>${S.huchas.map(h=>`<option value="${h.id}" ${h.id===c.h?'selected':''}>Hucha: ${esc(h.n)}</option>`).join('')}</select></div><p class="hint" style="text-align:left">Lo que apuntes en esta categoría se suma solo a esa hucha.</p>`:''}
     ${isNew?'':`<div class="row"><button class="btn ghost" id="cUp" style="flex:1" ${ix<=0?'disabled':''}>${ic('arriba','width:18px;height:18px')}Subir</button><button class="btn ghost" id="cDown" style="flex:1" ${ix<0||ix>=sib.length-1?'disabled':''}>${ic('abajo','width:18px;height:18px')}Bajar</button></div>`}`:''}
     <p class="hint" style="text-align:left">Elige un icono</p><div class="icons">${ALLICONS.map(n=>`<button data-pick="${n}" aria-label="Icono ${n}" style="${n===c.i?'color:'+col+';border-color:'+col:''}">${ic(n)}</button>`).join('')}</div>
     <p class="hint" id="cMsg" style="color:var(--bad)">${msg||''}</p>
     <button class="save" id="cOk" style="background:${col}">${isNew?'Crear':'Guardar'}</button>${isNew?'':'<button class="del" id="cDel">Borrar categoría</button>'}`);
     $('#sheet').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
-      const rd=()=>{c.n=$('#cN').value.trim();if($('#cB'))c.b=val($('#cB').value);if($('#cG'))c.g=$('#cG').value};
+      const rd=()=>{c.n=$('#cN').value.trim();if($('#cB'))c.b=val($('#cB').value);if($('#cG'))c.g=$('#cG').value;if($('#cH'))c.h=$('#cH').value||undefined};
       if(b.dataset.pick){rd();c.i=b.dataset.pick;draw();return}
       if(b.id==='cUp'||b.id==='cDown'){rd();const dir=b.id==='cUp'?-1:1,orig=S.cats.find(x=>x.id===c.id);if(orig.g===c.g&&moveCat(c.id,dir)){render();draw('')}return}
       if(b.id==='cOk'){rd();if(!c.n){draw('Ponle un nombre.');return}const i=S.cats.findIndex(x=>x.id===c.id);
@@ -586,6 +587,22 @@ function groupSheet(gid,acc){
 }
 
 /* ================= HUCHAS / HERRAMIENTAS ================= */
+/* ===== hucha: crear / editar ===== */
+const huOf=cid=>{const c=S.cats.find(x=>x.id===cid);return c&&c.h?S.huchas.find(h=>h.id===c.h):null};
+function huRevert(t){if(!t||!t.hid)return;const h=S.huchas.find(x=>x.id===t.hid);if(h)h.saved=Math.max(0,r2(h.saved-(t.hamt||0)))}
+function hForm(x){const isNew=!x;let sel=isNew?HICONS[4]:x.i;
+  const draw=msg=>{
+    const nm=$('#hN')?$('#hN').value:(isNew?'':x.n),
+      g=$('#hG')?$('#hG').value:(isNew||!x.goal?'':String(x.goal).replace('.',',')),
+      sv=$('#hS')?$('#hS').value:(isNew?'':String(x.saved).replace('.',',')),
+      links=isNew?[]:S.cats.filter(c=>c.h===x.id);
+    modal(`<h2 style="text-align:center">${isNew?'Nueva hucha':'Editar hucha'}</h2><div class="icons">${HICONS.map(n=>`<button data-ic="${n}" aria-label="${n}" style="${n===sel?'color:var(--ok);border-color:var(--ok)':''}">${ic(n)}</button>`).join('')}</div><div class="field"><input id="hN" placeholder="Nombre" aria-label="Nombre" value="${esc(nm)}"></div><div class="field"><input id="hG" inputmode="decimal" placeholder="Objetivo en €" aria-label="Objetivo" value="${esc(g)}"></div>${isNew?'':`<div class="field"><input id="hS" inputmode="decimal" placeholder="Apartado hasta ahora (€)" aria-label="Apartado" value="${esc(sv)}"></div><p class="hint" style="text-align:left">Cambia «Apartado» solo para corregir la cifra.</p>`}${links.length?`<p class="hint" style="text-align:left">Vinculada a: ${links.map(c=>esc(c.n)).join(', ')}</p>`:''}<p class="hint" style="color:var(--bad)">${msg||''}</p><button class="save" id="hAdd" style="background:var(--ok)">${isNew?'Crear hucha':'Guardar cambios'}</button>`);
+    $('#sheet').querySelectorAll('[data-ic]').forEach(el=>el.onclick=()=>{sel=el.dataset.ic;draw()});
+    $('#hAdd').onclick=()=>{const n=$('#hN').value.trim(),g2=num($('#hG').value);if(!n){draw('Ponle un nombre.');return}
+      if(isNew)S.huchas.push({id:uid(),i:sel,n,goal:g2>0?r2(g2):0,saved:0});
+      else{x.i=sel;x.n=n;x.goal=g2>0?r2(g2):0;const sRaw=$('#hS').value.trim(),s2=num(sRaw);if(sRaw!==''&&s2>=0)x.saved=r2(s2)}
+      save();closeSheet(true);render()}};
+  draw()}
 function vHuchas(){
   const tot=sum(S.huchas,x=>x.saved),goal=sum(S.huchas,x=>x.goal);
   return `<section class="card"><div class="lbl">Apartado en huchas</div><div class="big num">${eur(tot)}</div><div class="cv">de <span class="num">${eur(goal)}</span> · dinero reservado dentro de tus ahorros</div>${barHtml(tot,goal,'var(--ok)')}</section>`+
@@ -640,6 +657,7 @@ function confirmBox(msg,ok,col,fn){modal(`<h2 style="text-align:center;margin:4p
 
 function openSheet(t,pre={}){
   draft=t?{...t,amount:String(t.amount).replace('.',',')}:Object.assign({id:null,type:'gasto',acc:A==='conj'?'conj':'mio',casa:false,cat:'',amount:'',date:ymd(new Date()),note:''},pre);
+  if(t)draft.oc=t.cat;
   if(!t&&P<0&&!pre.date){const p=period(P,S.day);draft.date=p.es}
   showSheet();drawSheet();if(!t)setTimeout(()=>$('#amt')?.focus(),60);
 }
@@ -656,6 +674,7 @@ function drawSheet(){
   const cbtn=c=>`<button data-c="${c.id}" class="${d.cat===c.id?'on':''}" style="${d.cat===c.id?'border-color:'+ccol:''}">${circ(c.i,ccol)}<span>${esc(c.n)}</span></button>`;
   if(d.type==='ingreso')h+=`<div class="cats">${cs.map(cbtn).join('')}</div>`;
   if(d.type==='gasto')h+=groupsOf(tgt).map(g=>{const l=catsOf(g.id);return l.length?`<p class="glbl">${esc(g.n)}</p><div class="cats" style="margin-top:4px">${l.map(cbtn).join('')}</div>`:''}).join('');
+  if(d.type==='gasto'){const hu=huOf(d.cat);if(hu&&(!d.id||d.hid||d.cat!==d.oc))h+=`<p class="hint" style="color:var(--ok)">Se suma a la hucha «${esc(hu.n)}»</p>`}
   h+=`<div class="field"><input type="date" id="dt" value="${d.date}" aria-label="Fecha"></div><div class="field"><input id="nt" placeholder="Nota (opcional)" value="${esc(d.note)}" aria-label="Nota"></div>
   <button class="save" id="save" style="background:${d.casa?'var(--conj)':d.type==='ingreso'?COL.ing:col}">${d.id?'Guardar cambios':d.casa?'Añadir a casa · pagado por mí':'Añadir a '+NAME[d.acc]}</button>${d.id?'<button class="del" id="del">Borrar movimiento</button>':''}`;
   $('#sheet').innerHTML=h;fitAmt();
@@ -669,11 +688,15 @@ $('#sheet').addEventListener('click',e=>{
   else if(b.dataset.t){draft.type=b.dataset.t;if(draft.type!=='gasto')draft.casa=false}
   else if(b.id==='casa')draft.casa=!draft.casa;
   else if(b.dataset.c)draft.cat=b.dataset.c;
-  else if(b.id==='del'){if(!b.dataset.sure){b.dataset.sure='1';b.textContent='¿Seguro? Toca otra vez para borrar';b.style.background='color-mix(in srgb,var(--bad) 12%,transparent)';return}S.tx=S.tx.filter(t=>t.id!==draft.id);save();closeSheet(true);render();return}
+  else if(b.id==='del'){if(!b.dataset.sure){b.dataset.sure='1';b.textContent='¿Seguro? Toca otra vez para borrar';b.style.background='color-mix(in srgb,var(--bad) 12%,transparent)';return}huRevert(S.tx.find(t=>t.id===draft.id));S.tx=S.tx.filter(t=>t.id!==draft.id);save();closeSheet(true);render();return}
   else if(b.id==='save'){
     const n=num(draft.amount);if(!(n>0)){const a=$('#amt');a.focus();a.style.color='var(--bad)';return}
     const ty=draft.type,t={id:draft.id||uid(),type:ty,acc:ty==='aporte'?'mio':ty==='reembolso'?'conj':draft.acc,cat:ty==='gasto'||ty==='ingreso'?draft.cat:'',amount:r2(n),date:draft.date,note:draft.note.trim(),casa:ty==='gasto'&&draft.acc==='mio'&&draft.casa,settled:!!draft.settled};
     if(!t.casa)t.settled=false;
+    const old=draft.id?S.tx.find(x=>x.id===draft.id):null;
+    if(old)huRevert(old);
+    const hu=ty==='gasto'?huOf(t.cat):null;
+    if(hu&&(!old||old.hid||old.cat!==t.cat)){hu.saved=r2(hu.saved+t.amount);t.hid=hu.id;t.hamt=t.amount}
     const i=S.tx.findIndex(x=>x.id===t.id);if(i>=0)S.tx[i]=t;else S.tx.push(t);
     save();closeSheet(true);render();return}
   drawSheet();
@@ -749,17 +772,14 @@ $('#view').addEventListener('click',e=>{
   if(b.id==='settle'){const p=pendTx(),tot=r2(sum(p,amt));
     confirmBox(`La conjunta te pasa ${eur(tot)}`,'Saldado','var(--ok)',()=>{p.forEach(t=>t.settled=true);S.tx.push({id:uid(),type:'reembolso',acc:'conj',cat:'',amount:tot,date:ymd(new Date()),note:'Gastos de casa que pagué yo',casa:false,settled:false});markRev(1);save()});return}
   if(b.dataset.h){const x=S.huchas.find(h=>h.id===b.dataset.h);let plus=true;
-    const dr=()=>{modal(`<h2 style="text-align:center">${esc(x.n)}</h2><p class="hint">Tienes ${eur(x.saved)} de ${eur(x.goal)}</p><div class="types" style="margin-top:12px"><button data-m="+" class="${plus?'on':''}">Apartar</button>${x.saved>0?`<button data-m="-" class="${plus?'':'on'}">Sacar</button>`:''}</div><div class="amtWrap"><input class="amtIn num" id="hv" inputmode="decimal" placeholder="0" style="color:var(--ok);width:4ch"><span>€</span></div><button class="save" id="hOk" style="background:var(--ok)">${plus?'Apartar':'Sacar'}</button><button class="del" id="hDel">Borrar hucha</button>`);
+    const dr=()=>{modal(`<h2 style="text-align:center">${esc(x.n)}</h2><p class="hint">Tienes ${eur(x.saved)} de ${eur(x.goal)}</p><div class="types" style="margin-top:12px"><button data-m="+" class="${plus?'on':''}">Apartar</button>${x.saved>0?`<button data-m="-" class="${plus?'':'on'}">Sacar</button>`:''}</div><div class="amtWrap"><input class="amtIn num" id="hv" inputmode="decimal" placeholder="0" style="color:var(--ok);width:4ch"><span>€</span></div><button class="save" id="hOk" style="background:var(--ok)">${plus?'Apartar':'Sacar'}</button><button class="btn ghost" id="hEd" style="width:100%;margin-top:14px">Editar hucha</button><button class="del" id="hDel">Borrar hucha</button>`);
       $('#sheet').onclick=e=>{const bb=e.target.closest('button');if(!bb)return;
         if(bb.dataset.m){plus=bb.dataset.m==='+';const v=$('#hv').value;dr();$('#hv').value=v}
         if(bb.id==='hOk'){const n=num($('#hv').value);if(n>0){x.saved=Math.max(0,r2(x.saved+(plus?n:-n)));save()}closeSheet(true);render()}
-        if(bb.id==='hDel'){if(!bb.dataset.sure){bb.dataset.sure=1;bb.textContent='¿Seguro? Toca otra vez';return}S.huchas=S.huchas.filter(h=>h!==x);save();closeSheet(true);render()}}};
+        if(bb.id==='hEd'){hForm(x);return}
+        if(bb.id==='hDel'){if(!bb.dataset.sure){bb.dataset.sure=1;bb.textContent='¿Seguro? Toca otra vez';return}S.huchas=S.huchas.filter(h=>h!==x);S.cats.forEach(c=>{if(c.h===x.id)delete c.h});save();closeSheet(true);render()}}};
     dr();setTimeout(()=>$('#hv')?.focus(),60);return}
-  if(b.id==='hNew'){let sel=HICONS[4];
-    const draw=()=>{const nm=$('#hN')?.value||'',g=$('#hG')?.value||'';modal(`<h2 style="text-align:center">Nueva hucha</h2><div class="icons">${HICONS.map(n=>`<button data-ic="${n}" aria-label="${n}" style="${n===sel?'color:var(--ok);border-color:var(--ok)':''}">${ic(n)}</button>`).join('')}</div><div class="field"><input id="hN" placeholder="Nombre" aria-label="Nombre" value="${esc(nm)}"></div><div class="field"><input id="hG" inputmode="decimal" placeholder="Objetivo en €" aria-label="Objetivo" value="${esc(g)}"></div><button class="save" id="hAdd" style="background:var(--ok)">Crear hucha</button>`);
-      $('#sheet').querySelectorAll('[data-ic]').forEach(x=>x.onclick=()=>{sel=x.dataset.ic;draw()});
-      $('#hAdd').onclick=()=>{const n=$('#hN').value.trim(),g=num($('#hG').value);if(!n){$('#hN').focus();return}S.huchas.push({id:uid(),i:sel,n,goal:g>0?r2(g):0,saved:0});save();closeSheet(true);render()}};
-    draw();return}
+  if(b.id==='hNew'){hForm(null);return}
   if(b.dataset.r){const wk=weekKey(),i=+b.dataset.r,d=S.rev[wk]||[];const j=d.indexOf(i);j>=0?d.splice(j,1):d.push(i);S.rev={[wk]:d};save();render();return}
   if(b.id==='tourBtn')openTour();
   if(b.id==='exp'){const json=JSON.stringify(S);
