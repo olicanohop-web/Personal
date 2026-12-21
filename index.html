@@ -353,8 +353,9 @@ function stats1(acc,p,plan){
   const ingReal=r2(sum(tx.filter(t=>isIngreso(t,acc)),amt));
   const ingPlan=acc==='mio'?S.inc.mio:S.inc.conj,apoPlan=acc==='mio'?S.inc.apo:0;
   const ing=plan?ingPlan:(ingReal>0?ingReal:ingPlan),apo=acc!=='mio'?0:plan?apoPlan:(apoReal>0?apoReal:apoPlan),bud=r2(budSum(acc));
-  const hasIng=ing>0,disp=r2(hasIng?ing-apo:bud);
-  return{gast,ingReal,ingPlan,apoReal,apoPlan,ing,apo,bud,disp,hasIng,left:r2(disp-gast),unas:r2(disp-bud),extra:r2(Math.max(0,ingReal-ingPlan))};
+  const back=r2(sum(tx.filter(t=>t.type==='hsacar'&&(acc==='all'||t.acc===acc)),amt));
+  const hasIng=ing>0,disp=r2((hasIng?ing-apo:bud)+back);
+  return{gast,back,ingReal,ingPlan,apoReal,apoPlan,ing,apo,bud,disp,hasIng,left:r2(disp-gast),unas:r2(disp-bud),extra:r2(Math.max(0,ingReal-ingPlan))};
 }
 function stats(acc,p,plan){
   if(acc!=='all')return stats1(acc,p,plan);
@@ -363,13 +364,13 @@ function stats(acc,p,plan){
   o.hasIng=m.hasIng||c.hasIng;o.ingReal=r2(m.ingReal+sum(S.tx.filter(t=>inP(t,p)&&t.type==='ingreso'&&t.acc==='conj'),amt));return o;
 }
 const spentByCat=p=>{const m={};for(const t of S.tx)if(t.type==='gasto'&&inP(t,p))m[t.cat]=(m[t.cat]||0)+t.amount;return m};
-function sign(t,acc){if(t.type==='hgasto')return 0;if(t.type==='ingreso')return 1;if(t.type==='gasto')return -1;if(acc==='all')return 0;if(t.type==='aporte')return acc==='mio'?-1:1;return acc==='mio'?1:-1}
+function sign(t,acc){if(t.type==='hgasto')return 0;if(t.type==='hsacar')return 1;if(t.type==='ingreso')return 1;if(t.type==='gasto')return -1;if(acc==='all')return 0;if(t.type==='aporte')return acc==='mio'?-1:1;return acc==='mio'?1:-1}
 function visible(t,acc){if(acc==='all'||t.type==='aporte'||t.type==='reembolso')return true;return t.acc===acc||(t.casa&&acc==='conj')}
 
 /* ================= PIEZAS ================= */
 const circ=(i,c,st='')=>`<span class="circ" style="background:${c};${st}">${ic(i)}</span>`;
 function txRow(t){
-  if(t.type==='hgasto'){const hu=S.huchas.find(h=>h.id===t.hid);return `<button class="tx" data-id="${t.id}">${circ(hu?hu.i:(t.hi||'hucha'),'var(--ok)')}<span><span class="cn">${esc(hu?hu.n:(t.hn||'Hucha'))}</span><span class="sub"><span class="pill" style="${tint('var(--ok)')}">Desde la hucha</span>${t.note?`<span>${esc(t.note)}</span>`:''}</span></span><span class="amt num" style="color:var(--ok)">${eur(t.amount)}</span></button>`}
+  if(t.type==='hgasto'||t.type==='hsacar'){const hu=S.huchas.find(h=>h.id===t.hid);return `<button class="tx" data-id="${t.id}">${circ(hu?hu.i:(t.hi||'hucha'),'var(--ok)')}<span><span class="cn">${esc(hu?hu.n:(t.hn||'Hucha'))}</span><span class="sub"><span class="pill" style="${tint('var(--ok)')}">Desde la hucha</span>${t.note?`<span>${esc(t.note)}</span>`:''}</span></span><span class="amt num" style="color:var(--ok)">${t.type==='hsacar'?'+':''}${eur(t.amount)}</span></button>`}
   const c=t.type==='aporte'?{i:'flecha',n:'A la conjunta'}:t.type==='reembolso'?{i:'vuelta',n:'Devuelto por la conjunta'}:cat(t.cat);
   const col=t.type==='ingreso'?COL.ing:t.type==='aporte'||t.type==='reembolso'?'var(--mut)':COL[eff(t)];
   const s=sign(t,A),acol=COL[t.acc];
@@ -387,7 +388,7 @@ const sl=(a,b)=>`${eurS(a)}  /  ${b>0?eurS(b):'sin límite'}`;
 function daily(acc,p){
   const n=Math.round((p.e-p.s)/864e5)+1,g=Array(n).fill(0),inc=Array(n).fill(0);
   for(const t of S.tx){if(!inP(t,p))continue;const i=Math.round((pd(t.date)-p.s)/864e5);
-    if(isGasto(t,acc))g[i]+=t.amount;if(acc==='all'?t.type==='ingreso':isIngreso(t,acc))inc[i]+=t.amount}
+    if(isGasto(t,acc))g[i]+=t.amount;if((acc==='all'?t.type==='ingreso':isIngreso(t,acc))||(t.type==='hsacar'&&(acc==='all'||t.acc===acc)))inc[i]+=t.amount}
   return{n,g,inc};
 }
 function vGeneral(){
@@ -592,19 +593,19 @@ function groupSheet(gid,acc){
 const huOf=cid=>{const c=S.cats.find(x=>x.id===cid);return c&&c.h?S.huchas.find(h=>h.id===c.h):null};
 function huRevert(t){if(!t||!t.hid)return;const h=S.huchas.find(x=>x.id===t.hid);if(h)h.saved=Math.max(0,r2(h.saved-(t.hamt||0)))}
 function huCat(x){return S.cats.find(c=>c.h===x.id&&c.kind==='gasto')||S.cats.find(c=>c.id==='ahorro')||S.cats.find(c=>c.kind==='gasto'&&c.acc==='mio')||null}
-function hgSheet(x,t){
-  const today=ymd(new Date());
+function hgSheet(x,t,mode){
+  const today=ymd(new Date()),sacar=t?t.type==='hsacar':mode==='sacar';
   if(t&&!x){modal(`<h2 style="text-align:center">${esc(t.hn||'Hucha')}</h2><p class="hint">Esa hucha ya no existe. Puedes borrar el movimiento.</p><button class="del" id="hgDel">Borrar movimiento</button>`);
     $('#sheet').onclick=e=>{const b=e.target.closest('button');if(b&&b.id==='hgDel'){S.tx=S.tx.filter(y=>y.id!==t.id);save();closeSheet(true);render()}};return}
   const avail=()=>r2(x.saved+(t?(t.hamt||0):0));
   const draw=msg=>{
     const a=$('#hgA')?$('#hgA').value:(t?String(t.amount).replace('.',','):''),d=$('#hgD')?$('#hgD').value:(t?t.date:today),n=$('#hgN')?$('#hgN').value:(t?t.note:'');
-    modal(`<h2 style="text-align:center">${esc(x.n)}</h2><p class="hint">Tienes ${eur(avail())} en la hucha</p><div class="amtWrap"><input class="amtIn num" id="hgA" inputmode="decimal" placeholder="0" value="${esc(a)}" style="color:var(--ok);width:${Math.max(4,String(a).length+1)}ch"><span>€</span></div><div class="field"><input id="hgN" placeholder="¿En qué lo has gastado?" aria-label="Nota" value="${esc(n)}"></div><div class="field"><input type="date" id="hgD" value="${esc(d)}" aria-label="Fecha"></div><p class="hint">Sale de la hucha y no cuenta como gasto del mes.</p><p class="hint" style="color:var(--bad)">${msg||''}</p><button class="save" id="hgOk" style="background:var(--ok)">${t?'Guardar cambios':'Gastar de la hucha'}</button>${t?'<button class="del" id="hgDel">Borrar movimiento</button>':''}`);
+    modal(`<h2 style="text-align:center">${esc(x.n)}</h2><div class="amtWrap"><input class="amtIn num" id="hgA" inputmode="decimal" placeholder="0" value="${esc(a)}" style="color:var(--ok);width:${Math.max(4,String(a).length+1)}ch"><span>€</span></div><div class="field"><input id="hgN" placeholder="${sacar?'Nota (opcional)':'¿En qué lo has gastado?'}" aria-label="Nota" value="${esc(n)}"></div><div class="field"><input type="date" id="hgD" value="${esc(d)}" aria-label="Fecha"></div>${msg?`<p class="hint" style="color:var(--bad)">${msg}</p>`:''}<button class="save" id="hgOk" style="background:var(--ok)">${t?'Guardar cambios':sacar?'Sacar de la hucha':'Gastar de la hucha'}</button>${t?'<button class="del" id="hgDel">Borrar movimiento</button>':''}`);
     $('#hgA').oninput=e=>{e.target.style.width=Math.max(4,e.target.value.length+1)+'ch'};
     $('#sheet').onclick=e=>{const b=e.target.closest('button');if(!b)return;
       if(b.id==='hgOk'){const n2=num($('#hgA').value);if(!(n2>0)){draw('Pon un importe.');return}
         if(n2>avail()){draw('No hay tanto en la hucha.');return}
-        const rec={id:t?t.id:uid(),type:'hgasto',acc:'mio',cat:'',amount:r2(n2),date:$('#hgD').value||today,note:$('#hgN').value.trim(),casa:false,settled:false,hid:x.id,hamt:r2(n2),hn:x.n,hi:x.i};
+        const rec={id:t?t.id:uid(),type:sacar?'hsacar':'hgasto',acc:'mio',cat:'',amount:r2(n2),date:$('#hgD').value||today,note:$('#hgN').value.trim(),casa:false,settled:false,hid:x.id,hamt:r2(n2),hn:x.n,hi:x.i};
         x.saved=r2(avail()-rec.amount);
         const i=S.tx.findIndex(y=>y.id===rec.id);if(i>=0)S.tx[i]=rec;else S.tx.push(rec);
         save();closeSheet(true);render();return}
@@ -677,7 +678,7 @@ function confirmBox(msg,ok,col,fn){modal(`<h2 style="text-align:center;margin:4p
   $('#mNo').onclick=()=>closeSheet();$('#mOk').onclick=()=>{fn();closeSheet(true);render()}}
 
 function openSheet(t,pre={}){
-  if(t&&t.type==='hgasto'){hgSheet(S.huchas.find(h=>h.id===t.hid)||null,t);return}
+  if(t&&(t.type==='hgasto'||t.type==='hsacar')){hgSheet(S.huchas.find(h=>h.id===t.hid)||null,t);return}
   draft=t?{...t,amount:String(t.amount).replace('.',',')}:Object.assign({id:null,type:'gasto',acc:A==='conj'?'conj':'mio',casa:false,cat:'',amount:'',date:ymd(new Date()),note:''},pre);
   if(t)draft.oc=t.cat;
   if(!t&&P<0&&!pre.date){const p=period(P,S.day);draft.date=p.es}
@@ -795,10 +796,18 @@ $('#view').addEventListener('click',e=>{
   if(b.id==='settle'){const p=pendTx(),tot=r2(sum(p,amt));
     confirmBox(`La conjunta te pasa ${eur(tot)}`,'Saldado','var(--ok)',()=>{p.forEach(t=>t.settled=true);S.tx.push({id:uid(),type:'reembolso',acc:'conj',cat:'',amount:tot,date:ymd(new Date()),note:'Gastos de casa que pagué yo',casa:false,settled:false});markRev(1);save()});return}
   if(b.dataset.h){const x=S.huchas.find(h=>h.id===b.dataset.h);let plus=true;
-    const dr=()=>{modal(`<h2 style="text-align:center">${esc(x.n)}</h2><p class="hint">Tienes ${eur(x.saved)} de ${eur(x.goal)}</p><div class="types" style="margin-top:12px"><button data-m="+" class="${plus?'on':''}">Apartar</button>${x.saved>0?`<button data-m="-" class="${plus?'':'on'}">Sacar</button>`:''}</div><p class="hint">${plus?(huCat(x)?`Se apunta en «${esc(huCat(x).n)}» como dinero del mes que apartas.`:'Se suma a la hucha.'):'Solo devuelve dinero al saldo; no es un gasto.'}</p><div class="amtWrap"><input class="amtIn num" id="hv" inputmode="decimal" placeholder="0" style="color:var(--ok);width:4ch"><span>€</span></div><button class="save" id="hOk" style="background:var(--ok)">${plus?'Apartar':'Sacar'}</button><button class="btn ghost" id="hGas" style="width:100%;margin-top:14px">Gastar desde la hucha</button><button class="btn ghost" id="hEd" style="width:100%;margin-top:10px">Editar hucha</button><button class="del" id="hDel">Borrar hucha</button>`);
+    const dr=msg=>{const v=$('#hv')?$('#hv').value:'';modal(`<h2 style="text-align:center">${esc(x.n)}</h2><div class="amtWrap"><input class="amtIn num" id="hv" inputmode="decimal" placeholder="0" value="${esc(v)}" style="color:var(--ok);width:${Math.max(4,v.length+1)}ch"><span>€</span></div>${msg?`<p class="hint" style="color:var(--bad)">${msg}</p>`:''}<button class="save" id="hOk" style="background:var(--ok)">Apartar</button><button class="btn ghost" id="hOut" style="width:100%;margin-top:12px">Sacar</button><button class="btn ghost" id="hGas" style="width:100%;margin-top:10px">Gastar desde la hucha</button><button class="btn ghost" id="hEd" style="width:100%;margin-top:10px">Editar hucha</button><button class="del" id="hDel">Borrar hucha</button>`);
+      $('#hv').oninput=e=>{e.target.style.width=Math.max(4,e.target.value.length+1)+'ch'};
       $('#sheet').onclick=e=>{const bb=e.target.closest('button');if(!bb)return;
-        if(bb.dataset.m){plus=bb.dataset.m==='+';const v=$('#hv').value;dr();$('#hv').value=v}
-        if(bb.id==='hOk'){const n=num($('#hv').value);if(n>0){if(plus){const hc=huCat(x);x.saved=r2(x.saved+n);if(hc)S.tx.push({id:uid(),type:'gasto',acc:hc.acc,cat:hc.id,amount:r2(n),date:ymd(new Date()),note:'Apartado en la hucha',casa:false,settled:false,hid:x.id,hamt:r2(n)})}else x.saved=Math.max(0,r2(x.saved-n));save()}closeSheet(true);render()}
+        if(bb.id==='hOk'){const n=num($('#hv').value);if(!(n>0)){dr('Pon un importe.');return}
+          const hc=huCat(x);x.saved=r2(x.saved+n);
+          if(hc)S.tx.push({id:uid(),type:'gasto',acc:hc.acc,cat:hc.id,amount:r2(n),date:ymd(new Date()),note:'Apartado en la hucha',casa:false,settled:false,hid:x.id,hamt:r2(n)});
+          save();closeSheet(true);render();return}
+        if(bb.id==='hOut'){const n=num($('#hv').value);if(!(n>0)){dr('Pon un importe.');return}
+          if(n>x.saved){dr('No hay tanto en la hucha.');return}
+          x.saved=r2(x.saved-n);
+          S.tx.push({id:uid(),type:'hsacar',acc:'mio',cat:'',amount:r2(n),date:ymd(new Date()),note:'',casa:false,settled:false,hid:x.id,hamt:r2(n),hn:x.n,hi:x.i});
+          save();closeSheet(true);render();return}
         if(bb.id==='hGas'){hgSheet(x,null);return}
         if(bb.id==='hEd'){hForm(x);return}
         if(bb.id==='hDel'){if(!bb.dataset.sure){bb.dataset.sure=1;bb.textContent='¿Seguro? Toca otra vez';return}S.huchas=S.huchas.filter(h=>h!==x);S.cats.forEach(c=>{if(c.h===x.id)delete c.h});save();closeSheet(true);render()}}};
